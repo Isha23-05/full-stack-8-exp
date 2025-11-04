@@ -1,0 +1,307 @@
+import React, { useState } from "react";
+import "./LoginForm.css";
+
+function LoginForm() {
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+
+    if (!username || !password) {
+      setError("Please enter both username and password.");
+    } else {
+      setError("");
+      console.log("Username:", username);
+      console.log("Password:", password);
+      alert("Login successful! (Check console for details)");
+    }
+  };
+
+  return (
+    <div className="login-container">
+      <form className="login-box" onSubmit={handleSubmit}>
+        <h2>Login</h2>
+        <input
+          type="text"
+          placeholder="Username"
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+        />
+        <input
+          type="password"
+          placeholder="Password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+        {error && <p className="error">{error}</p>}
+        <button type="submit">Login</button>
+      </form>
+    </div>
+  );
+}
+
+export default LoginForm;
+
+/* Center the form */
+.login-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+  background-color: #f7f9fb;
+  font-family: Arial, sans-serif;
+}
+
+/* Form box */
+.login-box {
+  background: white;
+  padding: 30px 40px;
+  border-radius: 10px;
+  box-shadow: 0px 0px 10px rgba(0,0,0,0.1);
+  text-align: center;
+  width: 300px;
+}
+
+/* Heading */
+.login-box h2 {
+  margin-bottom: 20px;
+  font-size: 24px;
+  color: #000;
+}
+
+/* Input fields */
+.login-box input {
+  display: block;
+  width: 100%;
+  margin: 10px 0;
+  padding: 10px;
+  border: 1px solid #ccc;
+  border-radius: 5px;
+  font-size: 14px;
+}
+
+/* Error message */
+.error {
+  color: red;
+  margin-top: 10px;
+  margin-bottom: 10px;
+  font-size: 14px;
+}
+
+/* Button */
+.login-box button {
+  width: 100%;
+  padding: 10px;
+  background-color: #007bff;
+  border: none;
+  color: white;
+  font-size: 16px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.login-box button:hover {
+  background-color: #0056b3;
+}
+
+--practice 2--
+// server.js
+// -------------------------------------------------------
+// Implement Protected Routes with JWT Verification
+// -------------------------------------------------------
+
+const express = require("express");
+const jwt = require("jsonwebtoken");
+const bodyParser = require("body-parser");
+const cors = require("cors");
+
+const app = express();
+app.use(cors());
+app.use(bodyParser.json());
+
+// ---------------- Configuration ----------------
+const PORT = 3000;
+const SECRET_KEY = "mysecretkey"; // For demo; in production, use environment variable
+
+// Hardcoded demo user
+const USER = {
+  id: 1,
+  username: "testuser",
+  password: "password123",
+};
+
+// ---------------- LOGIN ROUTE ----------------
+// POST /login -> validates credentials and returns JWT token
+app.post("/login", (req, res) => {
+  const { username, password } = req.body;
+
+  if (username === USER.username && password === USER.password) {
+    // Generate a JWT token valid for 1 hour
+    const token = jwt.sign(
+      { id: USER.id, username: USER.username },
+      SECRET_KEY,
+      { expiresIn: "1h" }
+    );
+
+    return res.status(200).json({ token });
+  } else {
+    return res.status(401).json({ message: "Invalid username or password" });
+  }
+});
+
+// ---------------- TOKEN VERIFICATION MIDDLEWARE ----------------
+function verifyToken(req, res, next) {
+  // Token should come in Authorization header: "Bearer <token>"
+  const authHeader = req.headers["authorization"];
+
+  if (!authHeader) {
+    return res.status(401).json({ message: "Token missing" });
+  }
+
+  const token = authHeader.split(" ")[1];
+  if (!token) {
+    return res.status(401).json({ message: "Token missing" });
+  }
+
+  // Verify token validity
+  jwt.verify(token, SECRET_KEY, (err, decoded) => {
+    if (err) {
+      return res.status(403).json({ message: "Invalid or expired token" });
+    }
+    req.user = decoded; // store decoded user info in request
+    next();
+  });
+}
+
+// ---------------- PROTECTED ROUTE ----------------
+// Only accessible if token is valid
+app.get("/protected", verifyToken, (req, res) => {
+  res.status(200).json({
+    message: "You have accessed a protected route!",
+    user: req.user,
+  });
+});
+
+// ---------------- START SERVER ----------------
+app.listen(PORT, () => {
+  console.log(`✅ Server is running on http://localhost:${PORT}`);
+});
+
+
+--practice 3--
+// server.js
+// -----------------------------------------------
+// Role-Based Access Control with JWT in Node.js
+// -----------------------------------------------
+
+const express = require("express");
+const jwt = require("jsonwebtoken");
+const bodyParser = require("body-parser");
+const cors = require("cors");
+
+const app = express();
+app.use(cors());
+app.use(bodyParser.json());
+
+const PORT = 3000;
+const SECRET_KEY = "mysecretkey";
+
+// Example users with roles
+const users = [
+  { id: 1, username: "adminUser", password: "admin123", role: "Admin" },
+  { id: 2, username: "modUser", password: "mod123", role: "Moderator" },
+  { id: 3, username: "normalUser", password: "user123", role: "User" },
+];
+
+// ---------------- LOGIN ROUTE ----------------
+// POST /login
+app.post("/login", (req, res) => {
+  const { username, password } = req.body;
+
+  const user = users.find(
+    (u) => u.username === username && u.password === password
+  );
+
+  if (!user) {
+    return res.status(401).json({ message: "Invalid username or password" });
+  }
+
+  // Generate JWT token with role included
+  const token = jwt.sign(
+    { id: user.id, username: user.username, role: user.role },
+    SECRET_KEY,
+    { expiresIn: "1h" }
+  );
+
+  res.status(200).json({ token });
+});
+
+// ---------------- AUTH MIDDLEWARE ----------------
+function verifyToken(req, res, next) {
+  const authHeader = req.headers["authorization"];
+  if (!authHeader) {
+    return res.status(401).json({ message: "Token missing" });
+  }
+
+  const token = authHeader.split(" ")[1];
+  if (!token) {
+    return res.status(401).json({ message: "Token missing" });
+  }
+
+  jwt.verify(token, SECRET_KEY, (err, decoded) => {
+    if (err) {
+      return res.status(403).json({ message: "Invalid or expired token" });
+    }
+    req.user = decoded;
+    next();
+  });
+}
+
+// ---------------- ROLE CHECK MIDDLEWARE ----------------
+function authorizeRoles(...allowedRoles) {
+  return (req, res, next) => {
+    if (!allowedRoles.includes(req.user.role)) {
+      return res.status(403).json({ message: "Access denied: insufficient role" });
+    }
+    next();
+  };
+}
+
+// ---------------- ROUTES ----------------
+
+// Admin-only route
+app.get("/admin-dashboard", verifyToken, authorizeRoles("Admin"), (req, res) => {
+  res.status(200).json({
+    message: "Welcome to the Admin dashboard",
+    user: req.user,
+  });
+});
+
+// Moderator-only route
+app.get("/moderator-panel", verifyToken, authorizeRoles("Moderator"), (req, res) => {
+  res.status(200).json({
+    message: "Welcome to the Moderator panel",
+    user: req.user,
+  });
+});
+
+// User (any logged-in role)
+app.get("/user-profile", verifyToken, (req, res) => {
+  res.status(200).json({
+    message: `Welcome to your profile, ${req.user.username}`,
+    user: req.user,
+  });
+});
+
+// ---------------- START SERVER ----------------
+app.listen(PORT, () => {
+  console.log(`✅ Server running on http://localhost:${PORT}`);
+});
+
+
+
+
+
+
